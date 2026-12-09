@@ -68,6 +68,19 @@ const routes = [
   },
 
   {
+    path: "/admin/manage-banner",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () => import("src/pages/datacenter/admin/ManageBanner.vue"),
+        meta: { requiresUser: true, requiresAdmin: true },
+      },
+    ],
+  },
+
+
+  {
     path: "/language",
     component: () => import("layouts/MainLayout.vue"),
     children: [
@@ -116,6 +129,18 @@ const routes = [
   },
 
   {
+    path: "/exposure",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () => import("pages/Exposure.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+
+  {
     path: "/datacenter",
     component: () => import("layouts/MainLayout.vue"),
     children: [
@@ -134,7 +159,55 @@ const routes = [
       {
         path: "",
         component: () =>
-          import("src/pages/datacenter/airquality/ReviewAirQuality.vue"),
+          import("src/pages/datacenter/managedata/airquality/ReviewAirQuality.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+  {
+    path: "/datacenter/review-incidence",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () =>
+          import("src/pages/datacenter/managedata/incidence/ReviewIncidence.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+  {
+    path: "/datacenter/review-hif",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () =>
+          import("src/pages/datacenter/managedata/HIF/ReviewHif.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+  {
+    path: "/datacenter/review-valuation",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () =>
+          import("src/pages/datacenter/managedata/valuation/ReviewValuation.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+  {
+    path: "/datacenter/review-grids",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () =>
+          import("src/pages/datacenter/managedata/grids/ReviewGridDefinitions.vue"),
         meta: { requiresUser: true, requiresAdmin: false },
       },
     ],
@@ -147,6 +220,17 @@ const routes = [
       {
         path: "",
         component: () => import("src/pages/datacenter/tasks/ManageTasks.vue"),
+        meta: { requiresUser: true, requiresAdmin: false },
+      },
+    ],
+  },
+  {
+    path: "/datacenter/manage-data",
+    component: () => import("layouts/MainLayout.vue"),
+    children: [
+      {
+        path: "",
+        component: () => import("src/pages/datacenter/managedata/ManageData.vue"),
         meta: { requiresUser: true, requiresAdmin: false },
       },
     ],
@@ -164,7 +248,7 @@ const routes = [
     ],
   },
   {
-    path: "/datacenter/view-export-task/:task_uuid",
+    path: "/datacenter/view-export-task/:batch_task_id-:task_uuid",
     props: true,
     name: "view-results",
     component: () => import("layouts/MainLayout.vue"),

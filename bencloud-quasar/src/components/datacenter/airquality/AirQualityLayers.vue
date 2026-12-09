@@ -4,6 +4,7 @@
     :columns="columns"
     row-key="name"
     v-model:pagination="pagination"
+    :rows-per-page-options="[5, 10, 25, 50]"
     :loading="loading"
     :filter="filter"
     @request="onRequest"
@@ -26,8 +27,31 @@
               icon="mdi-delete"
             ></q-btn>
           </template>
+          <template v-if="col.name === 'actions' & props.row.share_scope == 1 && isAdmin">
+            <q-btn
+              dense
+              round
+              flat
+              color="grey"
+              @click.stop="archiveRow(props)"
+              icon="mdi-archive"
+            ></q-btn>
+          </template>
           <template v-else>
             {{col.value}}
+          </template>
+          <template v-if="col.name === 'edit' & props.row.share_scope != 1">
+            <q-btn
+              dense
+              round
+              flat
+              color="grey"
+              @click.stop="editRow(props)"
+              icon="mdi-pencil"
+            ></q-btn>
+          </template>
+          <template v-if="col.name === 'user' && props.row.share_scope != 1 && !!props.row.user_id">
+            {{props.row.user_id}}
           </template>
         </q-td>
       </q-tr>
@@ -49,6 +73,9 @@ import { ref, unref, onMounted, onBeforeMount, watch, watchEffect } from "vue";
 import axios from "axios";
 import { useStore } from "vuex";
 import { layerName } from '../../common/AirQualityUploadForm.vue';
+import { showAll } from '../../../pages/datacenter/managedata/airquality/ReviewAirQuality.vue';
+import { date } from 'quasar'
+import { isAdmin } from '../../../boot/auth.js';
 
 var trackCurrentPage = null;
 var numLayers = null;
@@ -75,11 +102,11 @@ export default defineComponent({
       if(confirm("Are you sure you wish to permanently delete " + props.row.name + "?")){
         // Delete AQ layer, reload the AQ layer list if successful, alert the user if unsuccessful       
         axios
-          .delete(process.env.API_SERVER + "/api/air-quality-data/" + props.row.id, {
-            params: {
-              id: props.row.id,
-            },
-          })
+          .delete(process.env.API_SERVER + "/api/air-quality-data/" + props.row.id, 
+            {validateStatus: function (status) {
+              return status < 500;
+            }}
+          )
           .then((response) => {
             if(response.status === 204) {
               trackCurrentPage = this.pagination.page;
@@ -91,13 +118,93 @@ export default defineComponent({
               var newValue = oldValue - 1;
               console.log("newValue: " + newValue);
               this.$store.commit("airquality/updateAirQualityForceReloadValue", newValue)
+            } else if(response.status === 403){
+              console.log("Forbidden action on AQ layer: " + props.row.name);
+              this.$q.notify({
+                group: false, // required to be updateable
+                type: 'negative',
+                timeout: 6000, 
+                color: "red",
+                spinner: false, // we reset the spinner setting so the icon can be displayed
+                position: "top",
+                message: response.data.message,
+              });
+              this.$emit('ok')
             } else {
-              alert("An error occurred, air quality layer was not deleted.")
+              this.$q.notify({
+                group: false, // required to be updateable
+                type: 'negative',
+                timeout: 6000, 
+                color: "red",
+                spinner: false, // we reset the spinner setting so the icon can be displayed
+                position: "top",
+                message: "Unknown error: " + response.status,
+              });
+              this.$emit('ok')
             }
-          });
+          })
       }
     },
 
+    archiveRow(props) {
+      // Prompt user to confirm AQ layer archiving
+      if(confirm("This AQ layer is shared with all users. Are you sure you wish to archive " + props.row.name + "?")){
+        if(confirm("This AQ layer is shared with all users. Are you sure?")){
+          // Archive the AQ layer, reload the list if successful, alert the user if unsuccessful       
+          axios
+            .post(process.env.API_SERVER + "/api/air-quality-data/" + props.row.id, 
+              {validateStatus: function (status) {
+                return status < 500;
+              }}
+            )
+            .then((response) => {
+              if(response.status === 200) {
+                trackCurrentPage = this.pagination.page;
+                console.log("Successfully archived AQ layer: " + props.row.name);
+
+                // Reload list
+                var oldValue =  this.$store.state.airquality.airQualityForceReloadValue
+                console.log("oldValue: " + oldValue);
+                var newValue = oldValue - 1;
+                console.log("newValue: " + newValue);
+                this.$store.commit("airquality/updateAirQualityForceReloadValue", newValue)
+              } else if(response.status === 403){
+                console.log("Forbidden action on AQ layer: " + props.row.name);
+                this.$q.notify({
+                  group: false, // required to be updateable
+                  type: 'negative',
+                  timeout: 6000, 
+                  color: "red",
+                  spinner: false, // we reset the spinner setting so the icon can be displayed
+                  position: "top",
+                  message: response.data.message,
+                });
+                this.$emit('ok')
+              } else {
+              this.$q.notify({
+                group: false, // required to be updateable
+                type: 'negative',
+                timeout: 6000, 
+                color: "red",
+                spinner: false, // we reset the spinner setting so the icon can be displayed
+                position: "top",
+                message: "Unknown error: " + response.status,
+              });
+              this.$emit('ok')
+            }
+          })
+        }
+      }
+    },
+
+    editRow(props) {
+
+      //Pop up form to include edit name and share_scope fields
+      //only admin can edit share_scope
+      //non-admin can only edit suraces that are their own and not shared (share_scope == 0)
+
+    },
+    
     rowClicked(props) {
       this.selected = [];
       this.selected.push(props.row);
@@ -129,7 +236,7 @@ export default defineComponent({
 
     let myFilter = unref(filter);
 
-   watch(
+    watch(
       () => store.state.airquality.airQualityLayerAddedDate,
       (airQualityLayerAddedDate, prevAirQualityLayerAddedDate) => {
           console.log("--- updated Air Quality Layer")
@@ -139,7 +246,7 @@ export default defineComponent({
          });
     })
 
-  watch(
+    watch(
       () => store.state.airquality.airQualityForceReloadValue,
       (newValue, oldValue) => {
         if(newValue > oldValue) {
@@ -175,6 +282,26 @@ export default defineComponent({
         });
     })
 
+    watch(
+      () => showAll.value,
+      () => {
+        console.log("Show all layers: " + showAll.value);
+        if(showAll.value && !visibleColumns.value.includes("user")) {
+          visibleColumns.value.push("user");
+          //visibleColumns.value.push("edit");
+        }
+        if(!showAll.value && visibleColumns.value.includes("user")) {
+          visibleColumns.value.pop("user");
+          //visibleColumns.value.pop("edit");
+        }
+        onRequest({
+          filter: "",
+          pagination: pagination.value,
+          rows: [],
+        });
+      }
+    );
+
     function onRequest(props) {
       console.log("on onRequest()");
       if (store.state.airquality.pollutantId != 0) {
@@ -206,6 +333,7 @@ export default defineComponent({
               descending: descending,
               filter: filter,
               pollutantId: store.state.airquality.pollutantId,
+              showAll: showAll.value,
             },
           })
           .then((response) => {
@@ -241,6 +369,7 @@ export default defineComponent({
               descending: descending,
               filter: filter,
               pollutantId: store.state.airquality.pollutantId,
+              showAll: showAll.value,
             },
           })
           .then((response) => {
@@ -262,10 +391,9 @@ export default defineComponent({
 
             rows.value = [];
             let rowCount = 0;
-            for(let i = 1; i <= records.length; i++) {
-              if((i <= (loadPage * rowsPerPage)) && (i > ((loadPage - 1) * rowsPerPage))) {
-                rows.value[rowCount] = records[i-1];
-                rowCount++;
+            for(let i = 0; i < rowsPerPage; i++) {
+              if(!!records[(loadPage-1)*rowsPerPage + i]) {
+                rows.value[i] = records[(loadPage-1)*rowsPerPage + i];
               }
             }
 
@@ -284,18 +412,10 @@ export default defineComponent({
     }
 
     onBeforeMount(() => {
-
-      visibleColumns.value = [];
-      visibleColumns.push("name");
-      visibleColumns.push("grid_definition_name");
-      // visibleColumns.push("cell_count");
-      // visibleColumns.push("mean_value");
-      visibleColumns.push("actions");
-
       console.log("includeLayerName: " + props.includeLayerName);
 
       if (props.includeLayerName) {
-        visibleColumns.push("id");
+        visibleColumns.value.push("id");
       }
 
     })
@@ -317,13 +437,27 @@ export default defineComponent({
       visibleColumns,
       selected: ref([]),
       onRequest,
+      isAdmin,
     };
   },
 });
 
 const rows = [];
 
-const visibleColumns = [];
+const visibleColumns = ref([
+  "name",
+  "group_name",
+  "grid_definition_name",
+  "aq_year",
+  "source",
+  "data_type",
+  "description",
+  "filename",
+  "upload_date",
+  //"cell_count",
+  //"mean_value",
+  "actions"
+]);
 
 const columns = [
   {
@@ -344,10 +478,62 @@ const columns = [
     sortable: true,
   },
   {
+    name: "group_name",
+    required: true,
+    label: "Group Name",
+    align: "left",
+    field: (row) => row.group_name,
+    format: (val) => `${val}`,
+    sortable: true,
+  },
+  {
     name: "grid_definition_name",
     align: "left",
     label: "Grid",
     field: "grid_definition_name",
+    sortable: true,
+  },
+  {
+    name: "aq_year",
+    align: "left",
+    label: "Year",
+    field: "aq_year",
+    sortable: true,
+  },
+  {
+    name: "source",
+    align: "left",
+    label: "Source",
+    field: "source",
+    sortable: true,
+  },
+  {
+    name: "data_type",
+    align: "left",
+    label: "Data Type",
+    field: "data_type",
+    sortable: true,
+  },
+  {
+    name: "description",
+    align: "left",
+    label: "Description",
+    field: "description",
+    sortable: true,
+  },
+  {
+    name: "filename",
+    align: "left",
+    label: "Filename",
+    field: "filename",
+    sortable: true,
+  },
+  {
+    name: "upload_date",
+    align: "left",
+    label: "Upload Date",
+    field: "upload_date",
+    format: val => date.formatDate(val, 'YYYY-MM-DD HH:mm:ss'),
     sortable: true,
   },
   {
@@ -363,10 +549,22 @@ const columns = [
     sortable: true,
   },
   { 
+    name: "user", 
+    label: "User", 
+    field: "", 
+    align: "left" 
+  },
+  { 
     name: "actions", 
     label: "", 
     field: "", 
-    align: "center" 
+    align: "left" 
+  },
+  { 
+    name: "edit", 
+    label: "", 
+    field: "", 
+    align: "left" 
   },
 ];
 </script>

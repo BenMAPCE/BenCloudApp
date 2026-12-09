@@ -20,7 +20,7 @@ export const postPolicyAirQualityIdHasValue = (store) => {
     var isValid = true;
 
     if (store.state.analysis.postPolicyAirQualityId) {
-        if (store.state.analysis.postPolicyAirQualityId === 0) {
+        if (store.state.analysis.postPolicyAirQualityId.length === 0) {
             isValid = false;
         }
     } else {
@@ -45,6 +45,22 @@ export const prePolicyAirQualityIdHasValue = (store) => {
     return isValid
 }
 
+export const airQualityGridDefinitionIdsMatch = (store) => {
+
+    var isValid = true;
+
+    if (store.state.analysis.prePolicyGridDefinitionId && 
+        store.state.analysis.postPolicyGridDefinitionId &&
+        store.state.analysis.prePolicyGridDefinitionId !== 0 &&
+        store.state.analysis.postPolicyGridDefinitionId.length > 0) {
+
+        isValid = store.state.analysis.postPolicyGridDefinitionId.every(
+            (id) => id === store.state.analysis.prePolicyGridDefinitionId);
+    }
+
+    return isValid
+}
+
 export const populationDatasetIdHasValue = (store) => {
 
     var isValid = true;
@@ -60,13 +76,15 @@ export const populationDatasetIdHasValue = (store) => {
     return isValid
 }
 
-export const populationYearHasValue = (store) => {
+export const populationYearsHaveValue = (store) => {
 
     var isValid = true;
 
-    if (store.state.analysis.populationYear) {
-        if (store.state.analysis.populationYear === 0) {
-            isValid = false;
+    if (store.state.analysis.postPolicyAirQualityName) {
+        for(let i = 0; i < store.state.analysis.postPolicyAirQualityName.length; i++) {
+            if(store.state.analysis.postPolicyAirQualityName[i].years.length === 0) {
+                isValid = false;
+            }
         }
     } else {
         isValid = false;
@@ -103,4 +121,17 @@ export const healthEffectsHasValue = (store) => {
     }
 
     return isValid
+}
+
+export const aggregationScaleHasValue = (store) => {
+
+    var isValid = true
+    if(store.state.analysis.aggregationScale) {
+        if((store.state.analysis.aggregationScale) === 0) {
+            isValid = false;
+        } 
+    } else {
+        isValid = false;
+    }
+    return isValid;
 }

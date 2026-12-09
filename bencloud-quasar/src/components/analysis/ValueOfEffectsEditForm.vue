@@ -1,5 +1,5 @@
 <template>
-  <q-dialog ref="dialog" @hide="onDialogHide">
+  <q-dialog ref="dialog" @hide="onDialogHide" persistent>
     <q-card class="value-of-effects-edit-card">
       <q-form class="q-gutter-md">
         <div class="q-pa-md">
@@ -11,14 +11,16 @@
           </div>
 
           <div class="row">
-            <div class="col">Author / Year</div>
+            <div class="col">Author / Year</div>            
             <div class="col">
-              {{ row.author_year }}
+              <a :href="row.access_url" target="_blank" rel="noopener">
+                {{ row.author_year }}
+              </a>
             </div>
           </div>
 
           <div class="row">
-            <div class="col">Endpoint</div>
+            <div class="col">Health Effect</div>
             <div class="col">
               {{ row.endpoint_name }}
             </div>
@@ -44,12 +46,21 @@
               {{ row.incidence_prevalence }}
             </div>
           </div>
+
+          <div class="row">
+            <div class="col">Hero ID</div>
+            <div class="col">
+              <a :href="row.epa_hero_url" target="_blank" rel="noopener">
+                {{ row.hero_id }}
+              </a>
+            </div>
+          </div>
         </div>
 
         <q-select
           filled
           v-model="valuationFunctionsSelected"
-          :options="valuationFunctionsForEndpointGroupId"
+          :options="valuationFunctionsForEndpointId"
           option-value="id"
           option-label="label"
           use-chips
@@ -90,7 +101,7 @@ export default {
       type: Object,
       default: null,
     },
-    valuationFunctionsForEndpointGroupId: {
+    valuationFunctionsForEndpointId: {
       type: Object,
       default: null,
     },
@@ -115,12 +126,12 @@ export default {
       var selectedValidations = [];
 
       if (this.valuationsSelected != undefined && this.valuationsSelected.valuation_ids != undefined) {
-        for (var vf = 0; vf < this.valuationFunctionsForEndpointGroupId.length; vf++) {
+        for (var vf = 0; vf < this.valuationFunctionsForEndpointId.length; vf++) {
           for (var vs = 0; vs < this.valuationsSelected.valuation_ids.length; vs++) {
             if (
-              this.valuationFunctionsForEndpointGroupId[vf].id == this.valuationsSelected.valuation_ids[vs]
+              this.valuationFunctionsForEndpointId[vf].id == this.valuationsSelected.valuation_ids[vs]
             ) {
-              selectedValidations.push(this.valuationFunctionsForEndpointGroupId[vf]);
+              selectedValidations.push(this.valuationFunctionsForEndpointId[vf]);
             }
           }
         }

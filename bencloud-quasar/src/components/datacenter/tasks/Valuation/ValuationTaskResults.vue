@@ -53,6 +53,7 @@
 <script>
 import { defineComponent } from "vue";
 import { ref, unref, watch, onBeforeMount, onUpdated, onMounted } from "vue";
+import { useStore } from "vuex";
 import { useQuasar, date } from "quasar";
 import { getValuationTaskResults } from "../../../../composables/tasks/task-results";
 import DownloadTaskResultsDialog from "../DownloadTaskResultsDialog.vue";
@@ -61,12 +62,12 @@ export default defineComponent({
   model: ref(null),
   name: "ValuationTaskResults",
 
-  props: ["task_uuid", "task_name", "task_type"],
+  props: ["valuation_task_uuid", "valuation_task_name", "valuation_task_type", "batch_task_id", "valuation_grid_id", "valuation_grid_name", "task_pop_id"],
 
   setup(props, context) {
     //const task_type = ref("");
     //const task_uuid = ref(null);
-
+    const store = useStore();
     const filter = ref("");
     const loading = ref(false);
     const pagination = ref({
@@ -83,7 +84,7 @@ export default defineComponent({
       loading.value = true;
 
       (async () => {
-        const response = await getValuationTaskResults(props.task_uuid).fetch();
+        const response = await getValuationTaskResults(props.valuation_task_uuid).fetch();
 
         // create a unique if for the table key - will later come from the back end
         var valuationResults = JSON.parse(JSON.stringify(unref(response.data)));
@@ -92,7 +93,6 @@ export default defineComponent({
         }
 
         rows.value = valuationResults;
-        console.log(rows.value)
         loading.value = false;
       })();
     }
@@ -103,9 +103,14 @@ export default defineComponent({
         parent: this,
         persistent: true,
         componentProps: {
-          task_uuid: props.task_uuid,
-          task_name: props.task_name,
-          task_type: props.task_type,
+          task_uuid: props.valuation_task_uuid,
+          task_name: props.valuation_task_name,
+          task_type: props.valuation_task_type,
+          batch_task_id: props.batch_task_id,
+          valuation_grid_id:props.valuation_grid_id,
+          valuation_grid_name: props.valuation_grid_name,
+          task_pop_id: props.task_pop_id,
+          visible_columns: store.state.analysis.hifResultColumns
         },
       })
         .onOk(() => {
@@ -120,7 +125,15 @@ export default defineComponent({
     }
 
     onMounted(() => {
-      visibleColumns.value = ["endpoint", "name", "study", "ages", "point_estimate"];
+      visibleColumns.value = [
+        "endpoint", 
+        "name", 
+        "study", 
+        "metric",
+        "qualifier",
+        "val_ages", 
+        "point_estimate"
+      ];
       loadValuationResults(props.task_uuid);
     });
 
@@ -141,8 +154,9 @@ const visibleColumns = ref([
   "endpoint",
   "name",
   "study",
-  //"qualifier",
-  "ages",
+  "metric",
+  "qualifier",
+  "val_ages",
   "point_estimate",
   //"standard_deviation",
   //"race",
@@ -178,8 +192,15 @@ const columns = [
     sortable: true,
   },
   {
+    name: "metric",
+    label: "Metric",
+    field: (row) => row.metric,
+    align: "left",
+    sortable: true,
+  },
+  {
     name: "qualifier",
-    label: "Qualifier",
+    label: "Risk Model Details",
     field: (row) => row.qualifier,
     align: "left",
     style:
@@ -188,7 +209,7 @@ const columns = [
   },
   {
     name: "ages",
-    label: "Ages",
+    label: "HIF Ages",
     align: "left",
     field: (row) => row.start_age + "-" + row.end_age,
     format: (val) => `${val}`,
@@ -196,10 +217,19 @@ const columns = [
     sortable: true,
   },
   {
+    name: "val_ages",
+    label: "Valuation Ages",
+    align: "left",
+    field: (row) => row.valuation_start_age + "-" + row.valuation_end_age,
+    format: (val) => `${val}`,
+    align: "right",
+    sortable: true,
+  },
+  {
     name: "point_estimate",
-    label: "Valuation Point Estimate",
+    label: "Valuation Point Estimate (2020$)",
     field: (row) =>
-      row.point_estimate.toLocaleString("en-US", { maximumFractionDigits: 4 }),
+      row.point_estimate.toLocaleString("en-US", { maximumFractionDigits: 2 }),
     sort: (a, b, rowA, rowB) => parseFloat(rowA.point_estimate) - parseFloat(rowB.point_estimate),
     sortable: true,
   },
@@ -207,7 +237,7 @@ const columns = [
     name: "standard_deviation",
     label: "Standard Deviation",
     field: (row) =>
-      row.standard_deviation.toLocaleString("en-US", { maximumFractionDigits: 4 }),
+      row.standard_deviation.toLocaleString("en-US", { maximumFractionDigits: 2 }),
     sort: (a, b, rowA, rowB) => parseFloat(rowA.standard_deviation) - parseFloat(rowB.standard_deviation),
     sortable: true,
   },
@@ -229,17 +259,35 @@ const columns = [
     field: "gender",
     sortable: true,
   },
-  {
-    name: "seasonal_metric",
-    label: "Seasonal Metric",
-    field: "seasonal_metric",
-    sortable: true,
-  },
+  // {
+  //   name: "seasonal_metric",
+  //   label: "Seasonal Metric",
+  //   field: "seasonal_metric",
+  //   sortable: true,
+  // },
   {
     name: "metric_statistic",
     label: "Annual Statistic",
     field: "metric_statistic",
     sortable: true,
+  },
+  {
+    name: "timing",
+    label: "Timing",
+    field: "timing",
+    sortable: true,
+  },
+  {
+    name: "formatted_results_2sf",
+    label: "Formatted Results (2020$, 2 sig. figs.)",
+    field: "formatted_results_2sf",
+    sortable: false
+  },
+  {
+    name: "formatted_results_3sf",
+    label: "Formatted Results (2020$, 3 sig. figs.)",
+    field: "formatted_results_3sf",
+    sortable: false
   },
 ];
 </script>

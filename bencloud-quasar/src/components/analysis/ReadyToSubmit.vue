@@ -1,9 +1,6 @@
 <template>
   <div class="review-and-submit">
     <div class="row">
-      <p>Review And Submit</p>
-    </div>
-    <div class="row">
       <q-card class="choices-card">
         <div class="row odd choices">
           <div class="title">Pollutant</div>
@@ -11,31 +8,40 @@
         </div>
         <div class="row even choices">
           <div class="title">Pre-Policy</div>
-          <div>{{ this.prePolicyAirQualityName }}</div>
+          <div class="prePolicyList">{{ this.prePolicyAirQualityName }}</div>
         </div>
         <div class="row odd choices">
           <div class="title">Post-Policy</div>
-          <div>{{ this.postPolicyAirQualityName }}</div>
+          <div> 
+            <li class="postPolicyList" v-for="postPolicy in this.postPolicyAirQualityName" :key=postPolicy.name>
+              {{ postPolicy.name }} <br> &emsp;
+              Population year(s): {{ postPolicy.years.toString().replaceAll(",", ", ") }}
+            </li>
+          </div>
         </div>
         <div class="row even choices">
           <div class="title">Population Dataset</div>
           <div>{{ this.populationDatasetName }}</div>
         </div>
         <div class="row odd choices">
-          <div class="title">Year</div>
-          <div>{{ this.populationYear }}</div>
-        </div>
-        <div class="row even choices">
           <div class="title">Incidence</div>
           <div>{{ this.incidenceName }}</div>
         </div>
-        <div class="row odd choices">
+        <div class="row even choices">
           <div class="title">Health Effects</div>
           <div>{{ this.healthEffectsNames }}</div>
         </div>
-        <div class="row even choices">
+        <div class="row odd choices">
           <div class="title">Health Impact Functions</div>
           <div>{{ this.healthImpactFunctions.length }}</div>
+        </div>
+        <div class="row even choices">
+          <div class="title">Valuation Functions</div>
+          <div>{{ this.valuationFunctionCount }}</div>
+        </div>
+        <div class="row odd choices">
+          <div class="title">Total number of tasks</div>
+          <div>{{ this.totalTaskCount }}</div>
         </div>
       </q-card>
     </div>
@@ -68,7 +74,7 @@
   </div>
   <div class="row enter-template-row">
     <div class="col-3">
-      <q-form @submit="saveTemplate()" class="q-gutter-md">
+      <q-form @submit="submitTemplate()" class="q-gutter-md">
         <q-input
           outlined
           dense
@@ -100,13 +106,12 @@
 
 <script>
 import { defineComponent } from "vue";
-import { ref, onBeforeMount, onMounted, watch } from "vue";
+import { ref, onMounted, watch } from "vue";
 import { useStore } from "vuex";
 import { useQuasar } from "quasar";
 
-import { createTemplate, saveTemplate } from "../../composables/templates/templates";
-import { buildHifTaskJSON, submitHifTask } from "../../composables/analysis/hif-task";
-import { buildValuationTaskJSON } from "../../composables/analysis/valuation-task";
+import { createHifTemplate, saveTemplate } from "../../composables/templates/templates";
+import { submitBatchTask } from "../../composables/analysis/batch-task";
 import TaskSubmittedDialog from "./TaskSubmittedDialog.vue";
 
 export default defineComponent({
@@ -122,19 +127,22 @@ export default defineComponent({
     const options = ref([]);
 
     const pollutantId = store.state.analysis.pollutantId;
+    const limitToGridId = store.state.analysis.limitToGridId;
     const pollutantFriendlyName = store.state.analysis.pollutantFriendlyName;
-    const prePolicyAirQualityId = store.state.analysis.prePolicyAirQualityId;
     const prePolicyAirQualityName = store.state.analysis.prePolicyAirQualityName;
-    const postPolicyAirQualityId = store.state.analysis.postPolicyAirQualityId;
     const postPolicyAirQualityName = store.state.analysis.postPolicyAirQualityName;
 
     const incidenceId = store.state.analysis.incidenceId;
-    const incidenceName = store.state.analysis.incidenceName;
+    var incidenceName = store.state.analysis.incidenceName;
+    if(incidenceId == -1) {
+      incidenceName = "Best EPA Match";
+    }
     const populationDatasetId = store.state.analysis.populationDatasetId;
     const populationDatasetName = store.state.analysis.populationDatasetName;
-    const populationYear = store.state.analysis.populationYear;
     const valuationsForHealthImpactFunctionGroups =
       store.state.analysis.valuationsForHealthImpactFunctionGroups;
+    
+    const valuationSelection = store.state.analysis.valuationSelection;
 
     const healthEffects = store.state.analysis.healthEffects;
 
@@ -147,23 +155,43 @@ export default defineComponent({
     const templateName = ref("");
     const errorMessage = ref("");
 
-    var hifTaskId = null;
+    var batchTaskId = null;
+    var valuationFunctionCount = null;
+    var totalTaskCount = null;
+    var batchTaskObject = JSON.parse(JSON.stringify(store.state.analysis.batchTaskObject));
+
+
+    for(var i = 0; i < batchTaskObject.batchHifGroups.length; i++) {
+      for(var j = 0; j < batchTaskObject.batchHifGroups[i].hifs.length; j++) {
+        for(var k = 0; k < batchTaskObject.batchHifGroups[i].hifs[j].valuationFunctions.length; k++) {
+          valuationFunctionCount++;
+        }
+      }
+    }
+
+    postPolicyAirQualityName.forEach(e => {
+      totalTaskCount += e.years.length;
+    })
+
+    if(valuationFunctionCount > 0) {
+      totalTaskCount *= 2;
+    }
 
     watch(
-      () => hifTaskId,
-      (currentHifTaskId, prevHifTaskId) => {
-        if (currentHifTaskId != prevHifTaskId) {
-          // console.log("yes... " + currentHifTaskId);
+      () => batchTaskId,
+      (currentBatchTaskId, prevBatchTaskId) => {
+        if (currentBatchTaskId != prevBatchTaskId) {
+          // console.log("yes... " + currentBatchTaskId);
         }
       }
     );
 
     function submitTemplate() {
 
-      var template = createTemplate(taskName.value, store);
+      var template = createHifTemplate(taskName.value, store);
 
       const templateNotification = $q.notify({
-        group: false, // required to be updatable
+        group: false, // required to be updateable
         timeout: 0, // we want to be in control when it gets dismissed
         spinner: true,
         position: "top",
@@ -173,19 +201,13 @@ export default defineComponent({
       (async () => {
         const response = await saveTemplate(
           templateName.value,
-          "v1",
+          "Health Impact Analysis",
           template,
-          store
+          store,
+          templateNotification
         ).fetch();
 
         templateName.value = "";
-
-        templateNotification({
-          spinner: false, // we reset the spinner setting so the icon can be displayed
-          message: "Template Saved!",
-          color: "green",
-          timeout: 2000, // we will timeout it in 2 seconds
-        });
       })();
     }
 
@@ -210,34 +232,46 @@ export default defineComponent({
         healthEffectsNamesList.length - 2
       );
 
-      var hifTaskJSON = buildHifTaskJSON(taskName.value, store);
-      console.log(JSON.stringify(hifTaskJSON));
+      var batchTaskJSON = JSON.parse(JSON.stringify(store.state.analysis.batchTaskObject));
+      batchTaskJSON['name'] = taskName.value;
+      batchTaskJSON['limitToGridId'] = store.state.analysis.limitToGridId;
+      batchTaskJSON['gridDefinitionId'] = store.state.analysis.aggregationScale;
+      store.commit("analysis/updateBatchTaskObject", batchTaskJSON);
+      console.log("----- Batch task configuration -----")
+      console.log(batchTaskJSON);
 
-      var template = createTemplate(taskName.value, store);
-      console.log("----- template -----");
-      console.log(template);
-      console.log("--------------------");
+      // var template = createTemplate(taskName.value, store);
+      // console.log("----- template -----");
+      // console.log(template);
+      // console.log("--------------------");
 
-      hifTaskId = submitHifTask(hifTaskJSON, store).fetch();
-
-      $q.dialog({
-        component: TaskSubmittedDialog,
-        parent: this,
-        persistent: true,
-        componentProps: {
-          taskName: taskName,
-        },
-      })
-        .onOk(() => {
-          //taskName.value = ""
-          this.$router.replace("/datacenter/manage-tasks");
-        })
-        .onCancel(() => {
-          // Sounds backwards, but clicking on the 'OK' button is actually a Cancel since we don't
-          // want the user to go anywhere (we're cancelling out of the dialog)
-          // Clear the task name field
-          taskName.value = "";
-        });
+      (async () => {
+        const response = await submitBatchTask(batchTaskJSON, store).fetch();
+        if(response.data.value.message=="Task was submitted"){
+          $q.dialog({
+              component: TaskSubmittedDialog,
+              parent: this,
+              persistent: true,
+              componentProps: {
+                taskName: taskName,
+              },
+            })
+            .onOk(() => {
+              //taskName.value = ""
+              this.$router.replace("/datacenter/manage-tasks");
+            })
+            .onCancel(() => {
+              // Sounds backwards, but clicking on the 'OK' button is actually a Cancel since we don't
+              // want the user to go anywhere (we're cancelling out of the dialog)
+              // Clear the task name field
+              taskName.value = "";
+            });
+          }
+          else{
+            //Usually when reached the maximum of # task scenarios allowed per user.
+            alert(response.data.value.message);
+          }
+      })();        
     }
 
     onMounted(() => {
@@ -266,20 +300,21 @@ export default defineComponent({
 
     return {
       pollutantId,
+      limitToGridId,
       pollutantFriendlyName,
-      prePolicyAirQualityId,
       prePolicyAirQualityName,
-      postPolicyAirQualityId,
       postPolicyAirQualityName,
       incidenceId,
       incidenceName,
       populationDatasetId,
       populationDatasetName,
-      populationYear,
       healthEffectsIds,
       healthEffectsNames,
       healthImpactFunctions,
       valuationsForHealthImpactFunctionGroups,
+      valuationSelection,
+      valuationFunctionCount,
+      totalTaskCount,
       submitTask,
       submitTemplate,
       saveTemplate,
@@ -308,24 +343,37 @@ export default defineComponent({
   margin-top: 10px;
 }
 .choices-card {
-  width: 500px;
+  width: 700px;
   margin-bottom: 50px;
 }
 
 .choices {
-  max-width: 600px;
+  max-width: 700px;
   padding: 5px;
 }
 
 .title {
   width: 200px;
+  font-weight: bold;
 }
 
 .value {
-  width: 250px;
+  width: 450px;
 }
 
 .even {
   background-color: #eee;
 }
+
+.postPolicyList {
+  list-style-type: none;
+  overflow-wrap: break-word;
+}
+
+.prePolicyList {
+  list-style-type: none;
+  overflow-wrap: break-word;
+  float: right;
+}
+
 </style>

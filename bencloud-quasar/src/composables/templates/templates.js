@@ -30,6 +30,11 @@ export const getTemplates = () => {
       error.value = ex;
     } finally {
       loading.value = false;
+      //reset post AQ group name filters because it can be changed after the template is created.
+      store.commit("analysis/updatePrePolicyAirQualityGroupName", null);
+      store.commit("exposure/updatePrePolicyAirQualityGroupName", null);
+      store.commit("analysis/updatePostPolicyAirQualityGroupName", null);
+      store.commit("exposure/updatePostPolicyAirQualityGroupName", null);
 
       return { response, error, data, loading };
     }
@@ -38,7 +43,7 @@ export const getTemplates = () => {
   return { fetch };
 };
 
-export const saveTemplate = (name, type, template, store) => {
+export const saveTemplate = (name, type, template, store, templateNotification) => {
   const data = ref(null);
   const error = ref(null);
   const response = ref(null);
@@ -51,16 +56,42 @@ export const saveTemplate = (name, type, template, store) => {
   taskConfig["type"] = type; 
   taskConfig["parameters"] = template; 
 
-  console.log(taskConfig);
-
   const fetch = async () => {
     loading.value = true;
     try {
       const result = await axios
-        .post(process.env.API_SERVER + "/api/task-configs", taskConfig)
+        .post(process.env.API_SERVER + "/api/task-configs", taskConfig,
+          {validateStatus: function (status) {
+            return status < 500;
+          }}
+        )
         .then((response) => {
-          data.value = response.data;
-          console.log(data.value);
+          if(response.status === 200) {
+            data.value = response.data;
+            console.log(data.value);
+            templateNotification({
+              spinner: false, // we reset the spinner setting so the icon can be displayed
+              message: "Template Saved!",
+              color: "green",
+              timeout: 2000, 
+            });
+          } else if(response.status === 409){
+            console.log("Unable to rename template: " + taskConfig.name);
+            templateNotification({
+              spinner: false, // we reset the spinner setting so the icon can be displayed
+              message: response.data.message,
+              color: "red",
+              timeout: 4000, 
+            });
+          }
+          else{
+            templateNotification({
+              spinner: false, // we reset the spinner setting so the icon can be displayed
+              message: "Unknown error creating template: " + taskConfig.name,
+              color: "red",
+              timeout: 4000, 
+            });
+          }
         });
     } catch (ex) {
       error.value = ex;
@@ -75,7 +106,7 @@ export const saveTemplate = (name, type, template, store) => {
   return { fetch };
 };
 
-export const createTemplate = (taskName, store) => {
+export const createHifTemplate = (taskName, store) => {
   const prePolicyAirQualityId = store.state.analysis.prePolicyAirQualityId;
   const postPolicyAirQualityId = store.state.analysis.postPolicyAirQualityId;
   const prePolicyAirQualityName = store.state.analysis.prePolicyAirQualityName;
@@ -87,17 +118,19 @@ export const createTemplate = (taskName, store) => {
     store.state.analysis.postPolicyAirQualityMetricId;
   const populationDatasetId = store.state.analysis.populationDatasetId;
   const populationDatasetName = store.state.analysis.populationDatasetName;
-  const populationYear = store.state.analysis.populationYear;
   const incidenceId = store.state.analysis.incidenceId;
   const incidenceName = store.state.analysis.incidenceName;
   const pollutantId = store.state.analysis.pollutantId;
   const pollutantFriendlyName = store.state.analysis.pollutantFriendlyName;
+  const valuationSelection = store.state.analysis.valuationSelection;
 
   const healthEffects = store.state.analysis.healthEffects;
 
   const healthImpactFunctions = store.state.analysis.healthImpactFunctions;
   const valuationsForHealthImpactFunctionGroups =
     store.state.analysis.valuationsForHealthImpactFunctionGroups;
+  const batchTaskObject = store.state.analysis.batchTaskObject;
+  const limitToGridId = store.state.analysis.limitToGridId;
 
   var template = {};
 
@@ -106,6 +139,7 @@ export const createTemplate = (taskName, store) => {
   console.log("-------------------------------");
 
   template["name"] = taskName;
+  template["limitToGridId"]= limitToGridId;
   template["type"] = "HIF";
 
   var pollutant = {};
@@ -116,8 +150,14 @@ export const createTemplate = (taskName, store) => {
   var airQualityArray = [];
   var airQuality = {};
 
-  var prePolicyAirQualityMetric = prePolicyAirQualityMetricId.split("-");
-  var postPolicyAirQualityMetric = postPolicyAirQualityMetricId.split("-");
+  var prePolicyAirQualityMetric = [];
+  if(prePolicyAirQualityMetricId !== "") {
+    prePolicyAirQualityMetric = prePolicyAirQualityMetricId.split("-");
+  }
+  var postPolicyAirQualityMetric = [];
+  if(postPolicyAirQualityMetricId.length !== 0) {
+    postPolicyAirQualityMetric = postPolicyAirQualityMetricId.split("-");
+  }
 
   airQuality["type"] = "baseline";
   airQuality["id"] = prePolicyAirQualityId;
@@ -139,7 +179,6 @@ export const createTemplate = (taskName, store) => {
   var population = {};
   population["populationDatasetId"] = populationDatasetId;
   population["populationDatasetName"] = populationDatasetName;
-  population["populationYear"] = populationYear;
   population["incidenceId"] = incidenceId;
   population["incidenceName"] = incidenceName;
 
@@ -157,6 +196,8 @@ export const createTemplate = (taskName, store) => {
     selectedHealthEffects.push(selectedHealthEffect);
   }
   template["healthEffects"] = selectedHealthEffects;
+
+  template["valuationSelection"] = valuationSelection;
 
   var functionsArray = [];
   var hifFunction = {};
@@ -210,6 +251,96 @@ export const createTemplate = (taskName, store) => {
   }
 
   template["functions"] = functionsArray;
+  template["batchTaskObject"] = batchTaskObject;
+
+  const MY_NAMESPACE = "1b671a64-40d5-491e-99b0-da01ff1f3341";
+  const hash = uuidv5(JSON.stringify(template), MY_NAMESPACE);
+  console.log(hash);
+
+  template["hash"] = hash;
+  const hashWithHash = uuidv5(JSON.stringify(template), MY_NAMESPACE);
+  console.log(hashWithHash);
+  console.log(template);
+
+  //delete template["hash"]
+  //const hashRemoveHash = uuidv5(JSON.stringify(template), MY_NAMESPACE);
+  //console.log(hashRemoveHash)
+
+  return template;
+};
+
+export const createExposureTemplate = (taskName, store) => {
+  const prePolicyAirQualityId = store.state.exposure.prePolicyAirQualityId;
+  const postPolicyAirQualityId = store.state.exposure.postPolicyAirQualityId;
+  const prePolicyAirQualityName = store.state.exposure.prePolicyAirQualityName;
+  const postPolicyAirQualityName =
+    store.state.exposure.postPolicyAirQualityName;
+  const prePolicyAirQualityMetricId =
+    store.state.exposure.prePolicyAirQualityMetricId;
+  const postPolicyAirQualityMetricId =
+    store.state.exposure.postPolicyAirQualityMetricId;
+  const populationDatasetId = store.state.exposure.populationDatasetId;
+  const populationDatasetName = store.state.exposure.populationDatasetName;
+  const pollutantId = store.state.exposure.pollutantId;
+  const pollutantFriendlyName = store.state.exposure.pollutantFriendlyName;
+  const exposureFunctionGroups = store.state.exposure.exposureFunctionGroup;
+  const batchTaskObject = store.state.exposure.batchTaskObject;
+
+  var template = {};
+
+  template["name"] = taskName;
+  template["type"] = "Exposure";
+
+  var pollutant = {};
+  pollutant["pollutantId"] = pollutantId;
+  pollutant["pollutantFriendlyName"] = pollutantFriendlyName;
+  template["pollutant"] = pollutant;
+
+  var airQualityArray = [];
+  var airQuality = {};
+
+  var prePolicyAirQualityMetric = [];
+  if(prePolicyAirQualityMetricId !== "") {
+    prePolicyAirQualityMetric = prePolicyAirQualityMetricId.split("-");
+  }
+  var postPolicyAirQualityMetric = [];
+  if(postPolicyAirQualityMetricId.length !== 0) {
+    postPolicyAirQualityMetric = postPolicyAirQualityMetricId.split("-");
+  }
+
+  airQuality["type"] = "baseline";
+  airQuality["id"] = prePolicyAirQualityId;
+  airQuality["metricId"] = prePolicyAirQualityMetric[0];
+  airQuality["seasonalMetricId"] = prePolicyAirQualityMetric[1];
+  airQuality["name"] = prePolicyAirQualityName;
+  airQualityArray.push(airQuality);
+
+  airQuality = {};
+  airQuality["type"] = "scenario";
+  airQuality["id"] = postPolicyAirQualityId;
+  airQuality["metricId"] = postPolicyAirQualityMetric[0];
+  airQuality["seasonalMetricId"] = postPolicyAirQualityMetric[1];
+  airQuality["name"] = postPolicyAirQualityName;
+  airQualityArray.push(airQuality);
+
+  template["air_quality_data"] = airQualityArray;
+
+  var population = {};
+  population["populationDatasetId"] = populationDatasetId;
+  population["populationDatasetName"] = populationDatasetName;
+
+  template["population"] = population;
+
+  var selectedExposureFunctionGroup = {};
+
+  console.log("***** " + exposureFunctionGroups);
+    selectedExposureFunctionGroup = {};
+    selectedExposureFunctionGroup["exposureGroupId"] = exposureFunctionGroups.exposureGroupId;
+    selectedExposureFunctionGroup["exposureGroupName"] =
+      exposureFunctionGroups.exposureGroupName;
+  template["exposureFunctionGroups"] = selectedExposureFunctionGroup;
+
+  template["batchTaskObject"] = batchTaskObject;
 
   const MY_NAMESPACE = "1b671a64-40d5-491e-99b0-da01ff1f3341";
   const hash = uuidv5(JSON.stringify(template), MY_NAMESPACE);
@@ -228,8 +359,8 @@ export const createTemplate = (taskName, store) => {
 };
 
 
-export const loadTemplate = (model, store) => {
-  var parameters = model.value.parameters;
+export const loadHifTemplate = (model, store) => {
+  var parameters = model.parameters;
   console.log(parameters);
 
   var pollutant = parameters.pollutant;
@@ -239,6 +370,12 @@ export const loadTemplate = (model, store) => {
     "analysis/updatePollutantFriendlyName",
     pollutant.pollutantFriendlyName
   );
+
+  store.commit("analysis/updateLocation",
+          {
+            limitToGridId: parameters.limitToGridId,
+            locationName: ""
+          });
 
   var air_quality_data = parameters.air_quality_data;
   if (air_quality_data[0].type === "baseline") {
@@ -282,13 +419,11 @@ export const loadTemplate = (model, store) => {
 
   var population = parameters.population;
 
-  console.log("**** " + population.populationYear)
   console.log("**** " + population.populationDatasetId)
   console.log("**** " + population.populationDatasetName)
   console.log("**** " + population.incidenceId)
   console.log("**** " + population.incidenceName)
 
-  store.commit("analysis/updatePopulationYear", population.populationYear);
   store.commit("analysis/updatePopulationDataset", {
     populationDatasetId: population.populationDatasetId,
     populationDatasetName: population.populationDatasetName,
@@ -301,6 +436,9 @@ export const loadTemplate = (model, store) => {
 
   console.log(parameters.healthEffects);
   store.commit("analysis/updateHealthEffects", parameters.healthEffects);
+
+  console.log(parameters.valuationSelection);
+  store.commit("analysis/updateValuationSelection", parameters.valuationSelection);
 
   const valuationFunctions = ref([]);
 
@@ -358,6 +496,9 @@ export const loadTemplate = (model, store) => {
         }
       }
 
+      var batchTaskObject = parameters.batchTaskObject;
+      store.commit("analysis/updateBatchTaskObject", batchTaskObject);
+
       console.log(store.state.analysis.valuationsForHealthImpactFunctionGroups);
       //console.log(parameters.functions);
 
@@ -366,6 +507,80 @@ export const loadTemplate = (model, store) => {
     })();
     console.log("=============================================");
   })();
+
+  //airQuality["metricId"] = prePolicyAirQualityMetric[0];
+  //airQuality["seasonalMetricId"] = prePolicyAirQualityMetric[1];
+};
+
+export const loadExposureTemplate = (model, store) => {
+  var parameters = model.parameters;
+  console.log(parameters);
+
+  var pollutant = parameters.pollutant;
+
+  store.commit("exposure/updatePollutantId", pollutant.pollutantId);
+  store.commit(
+    "exposure/updatePollutantFriendlyName",
+    pollutant.pollutantFriendlyName
+  );
+
+  var air_quality_data = parameters.air_quality_data;
+  if (air_quality_data[0].type === "baseline") {
+    console.log("baseline: " + air_quality_data[0].id);
+    store.commit("exposure/updatePrePolicyAirQuality", {
+      prePolicyAirQualityId: air_quality_data[0].id,
+      prePolicyAirQualityName: air_quality_data[0].name,
+    });
+    store.commit(
+      "exposure/updatePrePolicyAirQualityMetricId",
+      air_quality_data[0].metricId + "-" + air_quality_data[0].seasonalMetricId
+    );
+
+    store.commit("exposure/updatePostPolicyAirQuality", {
+      postPolicyAirQualityId: air_quality_data[1].id,
+      postPolicyAirQualityName: air_quality_data[1].name,
+    });
+    store.commit(
+      "exposure/updatePostPolicyAirQualityMetricId",
+      air_quality_data[1].metricId + "-" + air_quality_data[1].seasonalMetricId
+    );
+  } else {
+    console.log("scenario: " + air_quality_data[0].id);
+    store.commit("exposure/updatePostPolicyAirQuality", {
+      postPolicyAirQualityId: air_quality_data[0].id,
+      postPolicyAirQualityName: "",
+    });
+    store.commit(
+      "exposure/updatePostPolicyAirQualityMetricId",
+      air_quality_data[0].metricId + "-" + air_quality_data[0].seasonalMetricId
+    );
+    store.commit("exposure/updatePostPolicyAirQuality", {
+      prePolicyAirQualityId: air_quality_data[1].id,
+      prePolicyAirQualityName: "",
+    });
+    store.commit(
+      "exposure/updatePrePolicyAirQualityMetricId",
+      air_quality_data[1].metricId + "-" + air_quality_data[1].seasonalMetricId
+    );
+  }
+
+  var population = parameters.population;
+
+  console.log("**** " + population.populationDatasetId)
+  console.log("**** " + population.populationDatasetName)
+  console.log("**** " + population.incidenceId)
+  console.log("**** " + population.incidenceName)
+
+  store.commit("exposure/updatePopulationDataset", {
+    populationDatasetId: population.populationDatasetId,
+    populationDatasetName: population.populationDatasetName,
+  });
+
+  console.log(parameters.exposureFunctionGroups);
+  store.commit("exposure/updateExposureFunctionGroup", parameters.exposureFunctionGroups);
+
+  var batchTaskObject = parameters.batchTaskObject;
+  store.commit("exposure/updateBatchTaskObject", batchTaskObject);
 
   //airQuality["metricId"] = prePolicyAirQualityMetric[0];
   //airQuality["seasonalMetricId"] = prePolicyAirQualityMetric[1];

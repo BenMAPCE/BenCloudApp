@@ -1,6 +1,7 @@
 <template>
   <q-layout view="lHh Lpr lFf">
     <q-header elevated>
+      <EPAAccordion v-bind:showEpaHeaderFooter="showEpaHeaderFooter"></EPAAccordion>
       <EPAHeader v-bind:showEpaHeaderFooter="showEpaHeaderFooter"></EPAHeader>
       <div class="benmap-header">
         <q-toolbar>
@@ -8,7 +9,7 @@
             BenMAP - Benefits Mapping and Analysis Program
           </q-toolbar-title>
 
-          <div>v{{ 0.01 }} beta {{ environment === 'Production' ? '' : '(' + environment + ')' }}</div>
+          <div>UI v{{ '1.2.0' }} | API v{{ apiVersion }} | DB v{{ dbVersion }} {{ environment === 'Production' ? '' : '(' + environment + ')' }}</div>
         </q-toolbar>
       </div>    </q-header>
 
@@ -24,7 +25,8 @@
 import { defineComponent, onBeforeMount, ref } from "vue";
 import EPAHeader from "src/components/epa/EPAHeader.vue";
 import EPAFooter from "src/components/epa/EPAFooter.vue";
-
+import EPAAccordion from "src/components/epa/EPAAccordion.vue";
+import axios from "axios";
 
 export default defineComponent({
   name: "MainLayoutPublic",
@@ -32,22 +34,40 @@ export default defineComponent({
   components: {
     EPAHeader,
     EPAFooter,
+    EPAAccordion,
   },
 
   setup() {
     const environment = ref("DDDDD");
     const showEpaHeaderFooter = ref(true);
+    const apiVersion = ref("");
+    const dbVersion = ref("");
 
     onBeforeMount(() => {
       environment.value = process.env.ENV_TYPE;
       if (environment.value === "Development") {
         showEpaHeaderFooter.value = true;
       }
+      (async () => {
+        try {
+          const result = await axios
+            .get(process.env.API_SERVER + "/api/version")
+            .then((response) => {
+              apiVersion.value = response.data.apiVersion;
+              dbVersion.value = response.data.dbVersion;
+            })
+        } catch (ex) {
+          console.log(ex)
+        }
+        finally { }
+      })();
     })();
 
     return {
       environment,
-      showEpaHeaderFooter
+      showEpaHeaderFooter,
+      apiVersion,
+      dbVersion
     };
   },
 });

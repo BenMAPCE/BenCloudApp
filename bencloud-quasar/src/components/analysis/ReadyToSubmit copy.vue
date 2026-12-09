@@ -1,6 +1,5 @@
 <template>
   <div class="review-and-submit">
-    <p>Review And Submit</p>
     <q-card class="choices-card">
       <div class="row odd choices">
         <div class="title">Pollutant</div>
@@ -20,7 +19,7 @@
       </div>
       <div class="row odd choices">
         <div class="title">Year</div>
-        <div>{{ this.populationYear }}</div>
+        <div>{{ this.populationYearsSelected }}</div>
       </div>
       <div class="row even choices">
         <div class="title">Incidence</div>
@@ -109,8 +108,7 @@ import { ref, onBeforeMount, onMounted, watch } from "vue";
 import { useStore } from "vuex";
 import { useQuasar } from "quasar";
 
-import { buildHifTaskJSON, submitHifTask } from "../../composables/analysis/hif-task";
-import { buildValuationTaskJSON } from "../../composables/analysis/valuation-task";
+import { buildBatchTaskJSON, submitBatchTask } from "../../composables/analysis/batch-task";
 import TaskSubmittedDialog from "./TaskSubmittedDialog.vue";
 
 export default defineComponent({
@@ -136,9 +134,11 @@ export default defineComponent({
     const incidenceName = store.state.analysis.incidenceName;
     const populationDatasetId = store.state.analysis.populationDatasetId;
     const populationDatasetName = store.state.analysis.populationDatasetName;
-    const populationYear = store.state.analysis.populationYear;
+    const populationYearsSelected = store.state.analysis.populationYearsSelected;
     const valuationsForHealthImpactFunctionGroups =
       store.state.analysis.valuationsForHealthImpactFunctionGroups;
+
+    const valuationSelection = store.state.analysis.valuationSelection;
 
     const healthEffects = store.state.analysis.healthEffects;
 
@@ -151,13 +151,13 @@ export default defineComponent({
     const templateName = ref("");
     const errorMessage = ref("");
 
-    var hifTaskId = null;
+    var batchTaskId = null;
 
     watch(
-      () => hifTaskId,
-      (currentHifTaskId, prevHifTaskId) => {
-        if (currentHifTaskId != prevHifTaskId) {
-          console.log("yes... " + currentHifTaskId);
+      () => batchTaskId,
+      (currentBatchTaskId, prevBatchTaskId) => {
+        if (currentBatchTaskId != prevBatchTaskId) {
+          console.log("yes... " + currentBatchTaskId);
         }
       }
     );
@@ -184,10 +184,10 @@ export default defineComponent({
         healthEffectsNamesList.length - 2
       );
 
-      var hifTaskJSON = buildHifTaskJSON(taskName.value, store);
-      console.log(JSON.stringify(hifTaskJSON));
+      var batchTaskJSON = buildBatchTaskJSON(taskName.value, store);
+      console.log(JSON.stringify(batchTaskJSON));
 
-      hifTaskId = submitHifTask(hifTaskJSON, store).fetch();
+      batchTaskId = submitBatchTask(batchTaskJSON, store).fetch();
 
       $q.dialog({
         component: TaskSubmittedDialog,
@@ -242,11 +242,12 @@ export default defineComponent({
       incidenceName,
       populationDatasetId,
       populationDatasetName,
-      populationYear,
+      populationYearsSelected,
       healthEffectsIds,
       healthEffectsNames,
       healthImpactFunctions,
       valuationsForHealthImpactFunctionGroups,
+      valuationSelection,
       submitTask,
       saveTemplate,
       taskName,

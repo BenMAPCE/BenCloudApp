@@ -3,7 +3,7 @@ export function updateStepNumber(state, stepNumber ) {
     state.stepNumber = stepNumber;
 }
 export function updateLocation(state, location) {
-    state.locationId = location.locationId;
+    state.limitToGridId = location.limitToGridId;
     state.locationName = location.locationName;
 }
 
@@ -29,8 +29,9 @@ export function updatePopulationDataset(state, populationDataset) {
     state.populationDatasetName = populationDataset.populationDatasetName;
 }
 
-export function updatePopulationYear(state, populationYear) {
-    state.populationYear = populationYear;
+export function updatePopulationYearsSelected(state, populationYearsSelected) {
+    
+    state.populationYearsSelected = populationYearsSelected;
 }
 
 export function updatePopulationYears(state, populationYears) {
@@ -48,6 +49,8 @@ export function updateHealthImpactFunctions(state, healthImpactFunctions) {
 export function updatePrePolicyAirQuality(state, prePolicyAirQuality) {
     state.prePolicyAirQualityId = prePolicyAirQuality.prePolicyAirQualityId;
     state.prePolicyAirQualityName = prePolicyAirQuality.prePolicyAirQualityName;
+    state.prePolicyGridDefinitionId = prePolicyAirQuality.prePolicyGridDefinitionId;
+    state.prePolicyGridDefinitionName = prePolicyAirQuality.prePolicyGridDefinitionName;
 }
 
 export function updatePrePolicyAirQualityId(state, prePolicyAirQualityId) {
@@ -61,10 +64,15 @@ export function updatePrePolicyAirQualityName(state, prePolicyAirQualityName) {
 export function updatePrePolicyAirQualityMetricId(state, metricId) {
     state.prePolicyAirQualityMetricId = metricId;
 }
+export function updatePrePolicyAirQualityGroupName(state, groupName) {
+    state.prePolicyAirQualityGroupName = groupName;
+}
 
 export function updatePostPolicyAirQuality(state, postPolicyAirQuality) {
     state.postPolicyAirQualityId = postPolicyAirQuality.postPolicyAirQualityId;
     state.postPolicyAirQualityName = postPolicyAirQuality.postPolicyAirQualityName;
+    state.postPolicyGridDefinitionId = postPolicyAirQuality.postPolicyGridDefinitionId;
+    state.postPolicyGridDefinitionName = postPolicyAirQuality.postPolicyGridDefinitionName;
 }
 
 export function updatePostPolicyAirQualityId(state, postPolicyAirQualityId) {
@@ -75,8 +83,28 @@ export function updatePostPolicyAirQualityName(state, postPolicyAirQualityName) 
     state.postPolicyAirQualityName = postPolicyAirQualityName;
 }
 
+export function updatePostPolicyAirQualityHifs(state, postPolicyAirQuality) {
+    for(var i = 0; i < state.postPolicyAirQualityName.length; i++) {
+        if(state.postPolicyAirQualityName[i].name == postPolicyAirQuality.name) {
+            for(var j = 0; j < state.postPolicyAirQualityName[i].popYears.length; j++) {
+                if(state.postPolicyAirQualityName[i].popYears[j].year == postPolicyAirQuality.year) {
+                    state.postPolicyAirQualityName[i].popYears[j].hifs = postPolicyAirQuality.hifs;
+                }
+            }
+        }
+ }   
+}
+
+export function updatePostPolicyAirQualitySelection(state, postPolicyAirQualitySelection) {
+    state.postPolicyAirQualitySelection = postPolicyAirQualitySelection;
+}
+
 export function updatePostPolicyAirQualityMetricId(state, metricId) {
     state.postPolicyAirQualityMetricId = metricId;
+}
+
+export function updatePostPolicyAirQualityGroupName(state, groupName) {
+    state.postPolicyAirQualityGroupName = groupName;
 }
 
 export function setValuationsForHealthImpactFunctionGroups(state, payload) {
@@ -123,4 +151,24 @@ export function updateValuationsForHealthImpactFunctionGroups(state, payload) {
 
 export function updateAirQualityLayers (state, airQualityLayers) {
     state.airQualityLayers = airQualityLayers;
+}
+
+export function updateAggregationScale (state, aggregationScale) {
+    state.aggregationScale = aggregationScale;
+}
+
+export function updateApplyYearsToAll (state, applyYearsToAll) {
+    state.applyYearsToAll = applyYearsToAll;
+}
+
+export function updateBatchTaskObject (state, batchTaskObject) {
+    state.batchTaskObject = batchTaskObject;
+}
+
+export function updateValuationSelection (state, valuationSelection) {
+    state.valuationSelection = valuationSelection;
+}
+
+export function updateHifResultColumns (state, hifResultColumns) {
+    state.hifResultColumns = hifResultColumns;
 }

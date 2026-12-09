@@ -1,10 +1,9 @@
 export function stepNumber (state) {
   return state.stepNumber
 }
-export function locationId (state) {
-  return state.locationId
+export function limitToGridId (state) {
+  return state.limitToGridId
 }
-
 export function pollutantId (state) {
     return state.pollutantId
 }
@@ -36,10 +35,6 @@ export function populationDatasetName (state) {
 }
 
 export function populationYears (state) {
-  return state.populationYears
-}
-
-export function populationYear (state) {
   return state.populationYears
 }
 
@@ -81,14 +76,14 @@ export function valuationsForHealthImpactFunctionGroups (state) {
 
 export const getValuationsForHealthFunctionId = (state) => (healthFunctionId) => {
 
-  console.log("######")
-  console.log(healthFunctionId)
-  console.log(state.valuationsForHealthImpactFunctionGroups)
-  console.log("######")
+  // console.log("######")
+  // console.log(healthFunctionId)
+  // console.log(state.valuationsForHealthImpactFunctionGroups)
+  // console.log("######")
 
   for (var v = 0; v < state.valuationsForHealthImpactFunctionGroups.length; v++) {
-    console.log("$$$")
-    console.log(state.valuationsForHealthImpactFunctionGroups[v])
+    // console.log("$$$")
+    // console.log(state.valuationsForHealthImpactFunctionGroups[v])
     if (
       "health_function_id" in state.valuationsForHealthImpactFunctionGroups[v]
      ) {
@@ -106,3 +101,22 @@ export function airQualityLayers (state) {
   return state.airQualityLayers
 }
 
+export function aggregationScale (state) {
+  return state.aggregationScale;
+}
+
+export function applyYearsToAll (state) {
+  return state.applyYearsToAll;
+}
+
+export function batchTaskObject (state) {
+  return state.batchTaskObject;
+}
+
+export function valuationSelection (state) {
+  return state.valuationSelection;
+}
+
+export function hifResultColumns (state) {
+  return state.hifResultColumns;
+}

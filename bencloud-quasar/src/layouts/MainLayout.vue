@@ -1,6 +1,7 @@
 <template>
-  <q-layout view="lHh Lpr lFf">
+  <q-layout view="lhh Lpr lFf">
     <q-header elevated>
+      <EPAAccordion v-bind:showEpaHeaderFooter="showEpaHeaderFooter"></EPAAccordion>
       <EPAHeader v-bind:showEpaHeaderFooter="showEpaHeaderFooter"></EPAHeader>
       <div class="benmap-header">
         <q-toolbar>
@@ -10,7 +11,7 @@
 
           <div>
             <div style="text-align: right;"><q-icon :name="'mdi-account-circle'" size="20px" /> {{username}}</div>
-            <div style="text-align: right;">v{{ 0.01 }} beta {{ environment === 'Production' ? '' : '(' + environment + ')' }}</div>
+            <div style="text-align: right; color: #909090">UI v{{ '1.2.0' }} | API v{{ apiVersion }} | DB v{{ dbVersion }} {{ environment === 'Production' ? '' : '(' + environment + ')' }}</div>
           </div>
         </q-toolbar>
       </div>
@@ -24,6 +25,7 @@
     </q-header>
 
     <q-page-container class="page-view">
+      <Banner></Banner>
       <router-view />
     </q-page-container>
 
@@ -34,8 +36,10 @@
 <script>
 import { defineComponent, onBeforeMount, ref } from "vue";
 import AppNavLinks from "src/components/navigation/AppNavLinks.vue";
+import EPAAccordion from "src/components/epa/EPAAccordion.vue";
 import EPAHeader from "src/components/epa/EPAHeader.vue";
 import EPAFooter from "src/components/epa/EPAFooter.vue";
+import Banner from "src/components/common/Banner.vue"
 import axios from "axios";
 
 const linksList = [
@@ -44,12 +48,14 @@ const linksList = [
     caption: "",
     icon: "mdi-home",
     link: "/#/",
+    openInNewTab: false
   },
   {
     title: "Data Center",
     caption: "",
     icon: "mdi-chart-box-outline",
     link: "/#/datacenter",
+    openInNewTab: false
   },
   // {
   //   title: "Settings",
@@ -68,12 +74,14 @@ const linksList = [
     caption: "",
     icon: "mdi-help",
     link: "https://www.epa.gov/benmap/benmap-cloud",
+    openInNewTab: true
   },
   {
     title: "Feedback",
     caption: "",
     icon: "mdi-comment-text-outline",
     link: "https://www.epa.gov/benmap/forms/contact-us-about-benmap",
+    openInNewTab: true
   },
 ];
 
@@ -82,21 +90,25 @@ export default defineComponent({
 
   components: {
     AppNavLinks,
+    EPAAccordion,
     EPAHeader,
     EPAFooter,
+    Banner,
   },
 
   setup() {
     const environment = ref("DDDDD");
     const showEpaHeaderFooter = ref(true);
     const username = ref("");
+    const apiVersion = ref("");
+    const dbVersion = ref("");
 
     // Intercept all HTTP responses
     axios.interceptors.response.use(
       (response) => {
         // If the session has timed out, reload the page
         if(!!response && response.status === 302) {
-          window.location.reload;
+          window.location.reload();
         }
         return response;
       },
@@ -105,7 +117,7 @@ export default defineComponent({
           // If the error is due to session timing out, reload the page
           if(error.response.status === 302) {
             console.log("302 error");
-            window.location.reload;
+            window.location.reload();
             // If there is a message in the error response, display it in a pop up
           } 
           else if(!!error.response.data.message && error.response.status === 401) {
@@ -113,6 +125,7 @@ export default defineComponent({
             // For non-302 errors with no message, display a generic error pop up 
           }
         }     
+        return Promise.reject(error);
       }
     )
 
@@ -133,13 +146,29 @@ export default defineComponent({
         }
         finally { }
       })();
+
+      (async () => {
+        try {
+          const result = await axios
+            .get(process.env.API_SERVER + "/api/version")
+            .then((response) => {
+              apiVersion.value = response.data.apiVersion;
+              dbVersion.value = response.data.dbVersion;
+            })
+        } catch (ex) {
+          console.log(ex)
+        }
+        finally { }
+      })();
     })
 
     return {
       appNavLinks: linksList,
       environment,
       showEpaHeaderFooter,
-      username
+      username,
+      apiVersion,
+      dbVersion
     };
   }
 });
