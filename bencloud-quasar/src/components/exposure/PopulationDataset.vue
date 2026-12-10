@@ -66,7 +66,7 @@ export default defineComponent({
       if (store.state.exposure.populationDatasetId != null) {
         selectedItem.value = store.state.exposure.populationDatasetId;
       }
-    })();
+    });
 
     return {
       rows,

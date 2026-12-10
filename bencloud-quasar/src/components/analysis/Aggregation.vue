@@ -121,7 +121,7 @@ export default defineComponent({
     onMounted(() => {
       
       
-    })();
+    });
 
     return {
       rows,

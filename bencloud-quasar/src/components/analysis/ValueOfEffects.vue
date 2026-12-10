@@ -339,7 +339,7 @@ export default defineComponent({
         "incidence_prevalence",
         "valuation",
       ];
-    })();
+    });
 
     return {
       rows,

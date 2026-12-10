@@ -217,7 +217,7 @@ export default defineComponent({
         const response = await buildExposureBatchTask(store).fetch(store);
       })();
 
-    })();
+    });
 
     return {
       pollutantId,
