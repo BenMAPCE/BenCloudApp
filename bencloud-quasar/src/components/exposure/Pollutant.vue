@@ -87,7 +87,7 @@ export default defineComponent({
         console.log("- selectedItem: " + selectedItem.value);
         console.log("- selectedItemName: " + selectedItemName.value);
       }
-    })();
+    });
 
     return {
       rows,

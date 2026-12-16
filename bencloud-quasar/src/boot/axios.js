@@ -20,6 +20,19 @@ export default boot(({ app }) => {
   // ^ ^ ^ this will allow you to use this.$api (for Vue Options API form)
   //       so you can easily perform requests against your app's API
 
+  // BenCloudServer wraps JSON arrays returned by GET requests as {"data": [...]}
+  // (JSON hijacking defense) and marks them with an X-Json-Envelope: data header.
+  // Unwrap them here so callers still receive the plain array. Responses without the
+  // header (e.g. from an older server) pass through unchanged.
+  axios.interceptors.response.use((response) => {
+    const envelope = response && response.headers && response.headers['x-json-envelope'];
+    if (envelope === 'data' && response.data && typeof response.data === 'object'
+        && Array.isArray(response.data.data)) {
+      response.data = response.data.data;
+    }
+    return response;
+  });
+
   axios.defaults.headers.common['uid'] = 'test@test.com';
   axios.defaults.headers.common['displayname'] = 'Local User';
   axios.defaults.headers.common['ismemberof'] = 'BenMAP_Users';

@@ -96,7 +96,7 @@ export default defineComponent({
       }
     });
 
-    onUpdated(() => {
+    const syncScenarioYears = () => {
       applyAll.value = store.state.exposure.applyYearsToAll;
       var items = document.getElementsByClassName("scenarios");
       if(applyAll.value == true) {
@@ -120,7 +120,9 @@ export default defineComponent({
         store.commit("exposure/updatePostPolicyAirQualityName", yearsArr);
         console.log(store.state.exposure.postPolicyAirQualityName);
       }
-    })();
+    };
+    onMounted(syncScenarioYears);
+    onUpdated(syncScenarioYears);
 
 
     return {
