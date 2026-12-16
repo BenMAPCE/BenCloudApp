@@ -101,7 +101,7 @@ export default defineComponent({
         limitToGridYN.value = "1";
         console.log('Dropdown initialized with limitToGridId:', limitToGridId.value)
       }
-    })();
+    });
 
     return {
       tab: ref("defaults"),
